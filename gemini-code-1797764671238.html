@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Personal AI Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #1e293b; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.1rem; font-weight: 600; color: #38bdf8; }
+    #apiBtn { background: #334155; color: #f8fafc; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+    #apiBtn:hover { background: #475569; }
+    #chatContainer { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .msg { max-width: 82%; padding: 12px 15px; border-radius: 12px; line-height: 1.5; font-size: 0.95rem; white-space: pre-wrap; word-wrap: break-word; }
+    .user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 2px; }
+    .bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; border-bottom-left-radius: 2px; }
+    .preview-img { max-width: 220px; border-radius: 8px; margin-top: 8px; display: block; border: 1px solid #475569; }
+    .search-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .search-actions a { text-decoration: none; font-size: 0.82rem; padding: 6px 10px; border-radius: 6px; background: #0ea5e9; color: #0f172a; font-weight: 600; }
+    .search-actions a.alt { background: #a855f7; color: #fff; }
+    #inputArea { background: #1e293b; padding: 12px 16px; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 8px; }
+    #imgPreviewBar { display: none; align-items: center; gap: 10px; font-size: 0.85rem; color: #cbd5e1; }
+    #imgPreviewBar img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    #userInput { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.95rem; outline: none; }
+    button.icon-btn { background: #334155; color: #f8fafc; border: none; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+    #sendBtn { background: #38bdf8; color: #0f172a; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    #sendBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+    /* API Key Modal */
+    #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; padding: 20px; }
+    .modal-box { background: #1e293b; padding: 20px; border-radius: 12px; width: 100%; max-width: 400px; border: 1px solid #334155; }
+    .modal-box h3 { margin-bottom: 8px; color: #38bdf8; }
+    .modal-box p { font-size: 0.85rem; color: #94a3b8; margin-bottom: 12px; }
+    .modal-box input { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; margin-bottom: 12px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🤖 My Personal AI Assistant</h1>
+    <button id="apiBtn">Set Gemini API Key</button>
+  </header>
+
+  <div id="chatContainer">
+    <div class="msg bot">Haan bhai! Main tumhara Personal AI Assistant hoon.
+• Koi bhi sawal pucho ya software ka code likhwao.
+• 📷 button se photo upload karke web par public matches (Google Lens / Yandex) check karo.
+• Shuru karne se pehle upar <b>"Set Gemini API Key"</b> par apni free key daal dena.</div>
+  </div>
+
+  <div id="inputArea">
+    <div id="imgPreviewBar">
+      <img id="previewThumb" src="" alt="preview" />
+      <span id="previewName">Photo ready</span>
+      <button class="icon-btn" id="removeImgBtn" style="padding:4px 8px;font-size:0.75rem;">✖</button>
+    </div>
+    <div class="controls">
+      <input type="file" id="fileInput" accept="image/*" hidden />
+      <button class="icon-btn" id="uploadBtn" title="Upload Photo">📷</button>
+      <input type="text" id="userInput" placeholder="Kuch bhi pucho ya code banwao..." />
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <div id="modal">
+    <div class="modal-box">
+      <h3>Gemini API Key</h3>
+      <p>Google AI Studio (aistudio.google.com) se free API key lekar yahan paste karo. Ye sirf tumhare browser mein save hogi.</p>
+      <input type="password" id="apiKeyInput" placeholder="AIza..." />
+      <div class="modal-actions">
+        <button class="icon-btn" id="closeModalBtn">Cancel</button>
+        <button id="saveKeyBtn" style="background:#38bdf8;color:#0f172a;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const chatContainer = document.getElementById('chatContainer');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const imgPreviewBar = document.getElementById('imgPreviewBar');
+    const previewThumb = document.getElementById('previewThumb');
+    const previewName = document.getElementById('previewName');
+    const removeImgBtn = document.getElementById('removeImgBtn');
+
+    const modal = document.getElementById('modal');
+    const apiBtn = document.getElementById('apiBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+
+    let selectedImageData = null;
+    let selectedImageMime = null;
+
+    // API Key modal controls
+    apiBtn.onclick = () => {
+      apiKeyInput.value = localStorage.getItem('gemini_api_key') || '';
+      modal.style.display = 'flex';
+    };
+    closeModalBtn.onclick = () => modal.style.display = 'none';
+    saveKeyBtn.onclick = () => {
+      localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
+      modal.style.display = 'none';
+      alert('API Key save ho gayi!');
+    };
+
+    // Image upload handling
+    uploadBtn.onclick = () => fileInput.click();
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        selectedImageData = reader.result.split(',')[1];
+        selectedImageMime = file.type;
+        previewThumb.src = reader.result;
+        previewName.textContent = file.name;
+        imgPreviewBar.style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    };
+    removeImgBtn.onclick = () => {
+      selectedImageData = null;
+      selectedImageMime = null;
+      fileInput.value = '';
+      imgPreviewBar.style.display = 'none';
+    };
+
+    function addMessage(text, role, imageDataUrl = null, showReverseLinks = false) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+
+      if (imageDataUrl) {
+        const img = document.createElement('img');
+        img.src = imageDataUrl;
+        img.className = 'preview-img';
+        div.appendChild(img);
+      }
+
+      if (showReverseLinks) {
+        const actions = document.createElement('div');
+        actions.className = 'search-actions';
+        actions.innerHTML = `
+          <a href="https://lens.google.com/" target="_blank" rel="noopener">🔍 Open Google Lens</a>
+          <a href="https://yandex.com/images/" target="_blank" rel="noopener" class="alt">🌐 Open Yandex Images</a>
+        `;
+        div.appendChild(actions);
+      }
+
+      chatContainer.appendChild(div);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return div;
+    }
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      const apiKey = localStorage.getItem('gemini_api_key');
+
+      if (!text && !selectedImageData) return;
+
+      const currentImgUrl = selectedImageData ? previewThumb.src : null;
+      const currentImgBase64 = selectedImageData;
+      const currentMime = selectedImageMime;
+
+      addMessage(text || 'Is photo ko analyze karo.', 'user', currentImgUrl);
+      userInput.value = '';
+      removeImgBtn.click();
+
+      if (!apiKey) {
+        addMessage('Pehle upar "Set Gemini API Key" par click karke apni free key daalo.', 'bot', null, !!currentImgBase64);
+        return;
+      }
+
+      const loadingMsg = addMessage('Soch raha hoon...', 'bot');
+      sendBtn.disabled = true;
+
+      try {
+        const parts = [{ text: text || 'Is image ke baare mein detail se batao. Agar ye koi object, jagah ya publicly known cheez hai toh identify karo.' }];
+        if (currentImgBase64) {
+          parts.push({ inline_data: { mime_type: currentMime, data: currentImgBase64 } });
+        }
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+
+        const data = await res.json();
+        if (data.error) {
+          loadingMsg.textContent = 'Error: ' + data.error.message;
+        } else {
+          const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Koi jawab nahi mila.';
+          loadingMsg.textContent = reply;
+          if (currentImgBase64) {
+            const note = document.createElement('div');
+            note.style.marginTop = '8px';
+            note.style.fontSize = '0.82rem';
+            note.style.color = '#94a3b8';
+            note.textContent = 'Public social media ya web matches check karne ke liye niche diye buttons par photo upload karo:';
+            loadingMsg.appendChild(note);
+
+            const actions = document.createElement('div');
+            actions.className = 'search-actions';
+            actions.innerHTML = `
+              <a href="https://lens.google.com/" target="_blank" rel="noopener">🔍 Open Google Lens</a>
+              <a href="https://yandex.com/images/" target="_blank" rel="noopener" class="alt">🌐 Open Yandex Images</a>
+            `;
+            loadingMsg.appendChild(actions);
+          }
+        }
+      } catch (err) {
+        loadingMsg.textContent = 'Network error: ' + err.message;
+      } finally {
+        sendBtn.disabled = false;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+    }
+
+    sendBtn.onclick = sendMessage;
+    userInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+  </script>
+</body>
+</html>
